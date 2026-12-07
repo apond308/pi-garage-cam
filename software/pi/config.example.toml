@@ -1,0 +1,37 @@
+# garagecam settings: /etc/garagecam/config.toml. Every key is optional (defaults in garagecam/config.py).
+# Typos are refused at start-up, so a misspelt key can't be silently ignored.
+
+[api]
+token = ""            # install.sh fills this in. The desktop receiver needs the same token (PI_TOKEN)
+
+[mqtt]
+host = "homeassistant.local"   # your MQTT broker (e.g. the Mosquitto add-on)
+username = ""          # an HA user for the Mosquitto add-on (create one: e.g. "garagecam")
+password = ""
+
+[camera]
+# device = "/dev/video0"
+# width = 1920
+# height = 1080
+# input_fps = 5       # the webcam offers 1080p MJPEG at 5 fps
+# fps = 5
+# bitrate = "2M"
+
+[recording]
+# spool = "/var/spool/garagecam"   # tmpfs, set up by install.sh
+# queue_mb = 700                   # ~45 min of motion at 2 Mbps; keep it below the 800 MB tmpfs
+# pre_roll_s = 5.0
+# post_roll_s = 10.0
+
+[motion]
+# min_changed = 0.004  # fraction of the picture that must change; lower = more sensitive
+
+[door]
+# The door's area in the frame: x0, y0, x1, y1 as fractions of the width/height. Set after mounting.
+# roi = [0.2, 0.1, 0.8, 0.7]
+# dark_below = 25.0
+
+[gesture]
+# The driveway as seen through the open door (fractions). Set after mounting; the pose model only looks here.
+# zone = [0.3, 0.2, 0.7, 0.8]
+# hold_s = 3.0

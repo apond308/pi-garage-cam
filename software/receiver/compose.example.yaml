@@ -1,0 +1,25 @@
+# Desktop receiver: copy to a folder as compose.yaml, create .env next to it (see .env.example), then
+#   docker compose up -d --build
+# It only makes outbound requests to the Pi: no ports open to the LAN.
+name: garage-cam
+
+services:
+  app:
+    build: .                     # this folder (receiver/); or an absolute path to it
+    image: garage-cam-receiver:latest
+    restart: unless-stopped
+    user: "1000:1000"
+    env_file: .env
+    environment:
+      DATA: /data
+      TZ: Etc/UTC              # your time zone: event folders are named in local time
+      RETENTION_DAYS: "30"
+      RATE_MBPS: "8"           # cap for catching up after an outage, so the backlog never hogs the Wi-Fi
+      EVENT_GAP_S: "20"
+      EVENT_CLOSE_S: "60"
+      EVENT_MAX_MIN: "30"
+      HEALTH_PORT: "8096"
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8096:8096"  # GET /health

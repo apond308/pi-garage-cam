@@ -1,0 +1,19 @@
+[camera]
+encoder = "libx264"
+input_args = ["-re", "-f", "lavfi", "-i", "color=c=0x606060:s=1920x1080:r=15[bg];testsrc2=s=320x240:r=15[fg];[bg][fg]overlay=x='mod(t*300,1600)':y=400:enable='between(mod(t,60),10,20)'[out0]"]
+snapshot_every_s = 5
+
+[recording]
+spool = "/spool"
+
+[door]
+data_dir = "/doordata"
+
+[gesture]
+model = "/model/movenet.tflite"   # optional; download URL in pi/deploy/install.sh
+
+[api]
+token = "testtoken"
+
+[mqtt]
+host = "mqtt"

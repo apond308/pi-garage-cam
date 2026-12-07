@@ -1,0 +1,4 @@
+# Test image: the receiver image (Python + ffmpeg) plus the Pi service's dependencies.
+FROM garage-cam-receiver:latest
+RUN pip install -q numpy "paho-mqtt>=2" pytest ai-edge-litert
+WORKDIR /src

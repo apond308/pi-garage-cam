@@ -1,0 +1,19 @@
+[Unit]
+Description=Garage camera (door check, close signal, motion recording to the desktop)
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/var/spool/garagecam
+
+[Service]
+User=garagecam
+Group=garagecam
+SupplementaryGroups=video
+WorkingDirectory=/opt/garagecam/app
+ExecStart=/opt/garagecam/venv/bin/python -m garagecam.main --config /etc/garagecam/config.toml
+Restart=always
+RestartSec=5
+StateDirectory=garagecam
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

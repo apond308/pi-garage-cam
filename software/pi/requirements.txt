@@ -1,0 +1,3 @@
+numpy
+paho-mqtt>=2
+ai-edge-litert   # MoveNet (TFLite). On older Pi OS, tflite-runtime also works

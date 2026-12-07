@@ -1,0 +1,129 @@
+# Home Assistant package for the garage camera (Pi).
+# BEFORE USING: replace these example entity IDs with yours (search and replace in this file):
+#   cover.garage_door            your garage door (open/closed from a reed switch; "close" presses the opener)
+#   notify.mobile_app_phone      your phone's notify service (Developer tools -> Actions -> "notify.")
+# Install: copy to /config/packages/garage_camera.yaml (needs `homeassistant: packages: !include_dir_named packages`
+# in configuration.yaml), check the config, restart HA.
+#
+# The Pi's entities appear by themselves through MQTT discovery (device "Garage camera"):
+#   sensor.garage_camera_door_state       closed / partly_open / open / dark / unknown
+#   binary_sensor.garage_camera_motion, binary_sensor.garage_camera_recorder
+#   sensor.garage_camera_upload_queue (%), sensor.garage_camera_last_collected, sensor.garage_camera_dropped_segments
+#   switch.garage_camera_send_everything  (record 24/7 instead of motion only)
+#   event.garage_camera_close_signal      (the Y signal)
+#   camera.garage_camera_snapshot
+#   button.garage_camera_label_*          (teach the door check: press while the door is in that position)
+
+template:
+  - binary_sensor:
+      - name: "Garage door disagreement"
+        unique_id: garage_camera_disagreement
+        icon: mdi:garage-alert
+        # "dark" and "unknown" never count: the camera can't see then.
+        state: >
+          {% set reed = states('cover.garage_door') %}
+          {% set cam = states('sensor.garage_camera_door_state') %}
+          {{ (reed == 'closed' and cam in ['open', 'partly_open']) or (reed == 'open' and cam == 'closed') }}
+
+automation:
+  # The Pi needs the reed switch: it labels "closed" examples by itself and only arms the close signal when open.
+  - id: garage_camera_publish_reed
+    alias: "Garage camera: send the reed switch to the Pi"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: cover.garage_door
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/5"
+    conditions:
+      - condition: template
+        value_template: "{{ states('cover.garage_door') in ['open', 'closed', 'opening', 'closing'] }}"
+    actions:
+      - action: mqtt.publish
+        data:
+          topic: garage_camera/reed
+          retain: true
+          payload: "{{ 'closed' if is_state('cover.garage_door', 'closed') else 'open' }}"
+
+  - id: garage_camera_disagreement_alert
+    alias: "Garage camera: reed switch and camera disagree"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.garage_door_disagreement
+        to: "on"
+        for: "00:02:00"
+    actions:
+      - action: notify.mobile_app_phone
+        data:
+          title: "Check the garage door"
+          message: >
+            The reed switch says {{ states('cover.garage_door') }},
+            the camera sees {{ states('sensor.garage_camera_door_state') | replace('_', ' ') }}.
+          data:
+            entity_id: camera.garage_camera_snapshot
+
+  # Close on the Y signal. The Pi only sends it while it sees the door fully open; HA checks again here.
+  # The opener only toggles, so pressing while the door is moving or half open could stop or reverse it.
+  # The opener's photo-eye still reverses the door if anything is in the way.
+  - id: garage_camera_close_signal
+    alias: "Garage camera: close on the Y signal"
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id: event.garage_camera_close_signal
+    conditions:
+      - condition: template      # a real new event, not the entity coming back after a restart
+        value_template: >
+          {{ trigger.from_state is not none and trigger.from_state.state not in ['unavailable', 'unknown']
+             and trigger.to_state.attributes.event_type == 'y_signal'
+             and (now() - as_datetime(trigger.to_state.state)).total_seconds() < 15 }}
+      - condition: state
+        entity_id: cover.garage_door
+        state: open
+      - condition: state
+        entity_id: sensor.garage_camera_door_state
+        state: open
+    actions:
+      - action: cover.close_cover
+        target:
+          entity_id: cover.garage_door
+      - action: notify.mobile_app_phone
+        data:
+          title: "Garage closing"
+          message: "Closing the garage door (signal from the driveway)."
+          data:
+            entity_id: camera.garage_camera_snapshot
+      - delay: "00:01:00"        # cooldown
+
+  # Watchdogs
+  - id: garage_camera_watchdog
+    alias: "Garage camera: something's wrong"
+    mode: queued
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.garage_camera_upload_queue
+        above: 50
+        for: "00:05:00"
+        id: queue
+      - trigger: state
+        entity_id: binary_sensor.garage_camera_recorder
+        to: "off"
+        for: "00:02:00"
+        id: recorder
+      - trigger: state
+        entity_id: sensor.garage_camera_door_state
+        to: unavailable
+        for: "00:10:00"
+        id: offline
+    actions:
+      - action: notify.mobile_app_phone
+        data:
+          title: "Garage camera"
+          message: >
+            {% if trigger.id == 'queue' %}The desktop hasn't collected footage for a while: the Pi's queue is
+            {{ states('sensor.garage_camera_upload_queue') }}% full. Oldest footage is dropped at 100%.
+            {% elif trigger.id == 'recorder' %}The camera stopped recording (webcam unplugged or ffmpeg failing).
+            {% else %}The Pi has been offline for 10 minutes.{% endif %}

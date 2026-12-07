@@ -1,0 +1,14 @@
+*.stl.tmp
+__pycache__/
+.venv/
+
+# Kept local, never published: measurement photos (hands, desk, the webcam serial number), third-party PDFs
+# and drawings (linked in the notes instead), camera snapshots, and the HA package with real entity IDs
+hardware/reference/photos/
+hardware/reference/*.pdf
+hardware/reference/raspberry-pi-4-mechanical-drawing.png
+software/*.jpg
+software/homeassistant/local/
+.env
+data/
+.pytest_cache/
