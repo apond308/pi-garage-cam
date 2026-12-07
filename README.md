@@ -17,3 +17,5 @@ Status: running on a real Pi with the receiver collecting clips and Home Assista
 door check and close signal haven't been tuned on the real scene.
 
 Measurement photos and third-party PDFs aren't included; the reference notes link the sources.
+
+License: MIT (code, CAD and STLs). See [LICENSE](LICENSE).
